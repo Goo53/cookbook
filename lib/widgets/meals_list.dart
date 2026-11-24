@@ -11,14 +11,29 @@ class MealsList extends StatelessWidget {
 
   final List<Meal> meals;
 
-  void _mealDetail(BuildContext context, Meal meal) {
-    Navigator.push(
+  Future<void> _mealDetail(BuildContext context, Meal meal) async {
+    final scaffoldMessenger = ScaffoldMessenger.of(context);
+    final message = AppLocalizations.of(context).mealDeleted;
+    // Save these before navigation because deleting the last meal may remove this list.
+
+    final wasDeleted = await Navigator.push<bool>(
       context,
       MaterialPageRoute(
           builder: (context) => MealDetailScreen(
                 mealId: meal.id,
               )),
     );
+    if (scaffoldMessenger.mounted) {
+      if (wasDeleted == true) {
+        scaffoldMessenger.showSnackBar(
+          SnackBar(
+            content: Text(
+              message,
+            ),
+          ),
+        );
+      }
+    }
   }
 
   @override
