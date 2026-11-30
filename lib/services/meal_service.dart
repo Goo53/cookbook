@@ -15,7 +15,8 @@ class MealService implements MealRepository {
     this.token = defaultToken,
   }) : _client = client ?? http.Client();
 
-  static const String defaultBaseUrl = 'http://127.0.0.1:8080/api';
+  static const String defaultBaseUrl = String.fromEnvironment('API_BASE_URL',
+      defaultValue: 'http://127.0.0.1:8080/api');
   // 'http://localhost:8080/api'; //macOS/iOS/desktop
   // http://10.0.2.2:8080/api <- Android emulator
   // http://YOUR-PC-IP:8080/api <- Phone
