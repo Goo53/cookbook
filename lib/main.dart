@@ -10,7 +10,7 @@ import 'services/fake_meal_repository.dart';
 import 'services/meal_service.dart';
 import 'state/meals_notifier.dart';
 
-const USE_FAKE_MEAL_REPOSITORY =
+const useFakeRepository =
     bool.fromEnvironment('useFakeRepository', defaultValue: true);
 
 final theme = ThemeData(
@@ -26,7 +26,7 @@ void main() {
   runApp(MultiProvider(
     providers: [
       Provider<MealRepository>(
-        create: (_) => USE_FAKE_MEAL_REPOSITORY
+        create: (_) => useFakeRepository
             ? FakeMealRepository()
             : MealService(), //dev flag to switch between fake and real repository
         dispose: (_, repository) {
