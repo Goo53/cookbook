@@ -1,10 +1,10 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 class Category {
   const Category(
-      {required this.id, required this.title, this.color = Colors.amber});
+      {required this.id, required this.apiKey, this.color = Colors.amber});
 
   final String id;
-  final String title;
+  final String apiKey; // english name send to backend; never localized
   final Color color;
 }

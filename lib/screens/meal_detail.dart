@@ -1,158 +1,279 @@
+import 'package:cookbook/state/meals_notifier.dart';
 import 'package:cookbook/state/fav_notifier.dart';
-import 'package:flutter/material.dart';
+import 'package:cookbook/exceptions/meal_exception.dart';
+import 'package:cookbook/extensions/meal_exception_extensions.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:cookbook/models/meal.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:provider/provider.dart';
+import 'package:cookbook/generated/l10n/app_localizations.dart';
+import 'package:cookbook/screens/meal_form_screen.dart';
+import 'package:cookbook/theme/meal_colors.dart';
 
-// here to create statefull widget to use CheckboxListTile widget managing bool var
-// corresponging with earch step and doing:
-//(bool? value[i]) {
-//              setState(() {
-//                checkboxValue[i] = value!;
-//              });
-//            },
-// probably for steps too
-// creating bool var dynamically(?) -> creating list of boolean variables alongside ingridients
-// and then changing state of it inside list
 class MealDetailScreen extends StatefulWidget {
-  const MealDetailScreen(
-      {super.key,
-      required this.meal,
-      required this.categoryColors,
-      required this.length});
+  const MealDetailScreen({
+    super.key,
+    required this.mealId,
+  });
 
-  final Meal meal;
-  final List<Color> categoryColors;
-  final int length;
+  final String mealId;
 
   @override
   State<MealDetailScreen> createState() => _MealDetailScreenState();
 }
 
 class _MealDetailScreenState extends State<MealDetailScreen> {
-  // Map<String, bool> checkMap =
-  // for (final ingridient in widget.meal.ingredients) {
-  //     checkMap.addEntries({ingridient: false}.entries);
-  //   };
-  var checkboxValue3 = false;
   final Map<String, bool> _map = {};
-  //Map<String, bool> updatedMap = {};
-  //List<bool> checkinList = [];
-  //List<bool> checkinList = [];
-
-  @override
-  void initState() {
-    //for(var in widget.meal.ingredients) {checkinList.add(false);}
-    //for(int i=0,i<length,i++) {checkinList.add(value)};
-    for (final ingredient in widget.meal.ingredients) {
-      _map[ingredient] = false;
-    }
-    //print(_map);
-    super.initState();
-  }
+  bool _isDeleting = false;
 
   @override
   Widget build(BuildContext context) {
-    final favorites = context.watch<FavoritesNotifier>();
-    final isFav = favorites.isFav(widget.meal.id);
-    return Scaffold(
+    final meal = context.select<MealsNotifier, Meal?>(
+        (notifier) => notifier.mealById(widget.mealId));
+    if (meal == null) {
+      return Scaffold(
         appBar: AppBar(
-          title: Text(widget.meal.title),
-          actions: [
-            IconButton(
-                onPressed: () {
-                  final isAlreadyFav = favorites.isFav(widget.meal.id);
-                  favorites.toggleFav(widget.meal.id);
-                  //ScaffoldMessenger.of(Context) inside meal_detail better than ScaffoldMessengerState inside notifier (here state there logic)
-                  ScaffoldMessenger.of(context).clearSnackBars();
-                  ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-                    content: Text(
-                      isAlreadyFav
-                          ? 'Removed from favorites'
-                          : 'Added to favorites',
-                    ),
-                    action: SnackBarAction(
-                      label: 'UNDO',
-                      onPressed: () {
-                        favorites.toggleFav(widget.meal.id);
-                      },
-                    ),
-                    duration: const Duration(seconds: 4),
-                  ));
-                },
-                icon: Icon(isFav ? Icons.star : Icons.star_border_outlined)),
-          ],
+          title: Center(
+            child: Padding(
+              padding: const EdgeInsets.all(24),
+              child: Text(AppLocalizations.of(context).noMealsText,
+                  textAlign: TextAlign.center),
+            ),
+          ),
         ),
-        body: ListView(
-          padding: const EdgeInsets.all(16),
-          children: [
-            Container(
-              padding: const EdgeInsets.all(20),
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(16),
-                gradient: LinearGradient(
-                  colors: widget.categoryColors,
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
+      );
+    }
+    final favorites = context.watch<FavoritesNotifier>();
+    final isFav = favorites.isFavorite(meal.id);
+    final isPending = favorites.isPending(meal.id);
+    final gradientColors = mealGradientColors(meal);
+
+    return PopScope(
+      canPop: !_isDeleting,
+      child: Scaffold(
+          appBar: AppBar(
+            title: Text(meal.title),
+            actions: [
+              IconButton(
+                  onPressed: _isDeleting
+                      ? null
+                      : () async {
+                          final result =
+                              await Navigator.of(context).push<MealFormResult>(
+                            MaterialPageRoute(
+                              builder: (context) => MealFormScreen(meal: meal),
+                            ),
+                          );
+                          if (!context.mounted) {
+                            return;
+                          }
+                          if (result == MealFormResult.updated) {
+                            ScaffoldMessenger.of(context)
+                              ..clearSnackBars()
+                              ..showSnackBar(SnackBar(
+                                  content: Text(AppLocalizations.of(context)
+                                      .mealUpdated)));
+                          }
+                        },
+                  icon: const Icon(Icons.edit)),
+              IconButton(
+                  onPressed: (_isDeleting || isPending)
+                      ? null
+                      : () async {
+                          final favoritesNotifier =
+                              context.read<FavoritesNotifier>();
+                          final shouldBeFavorite =
+                              !favoritesNotifier.isFavorite(meal.id);
+                          try {
+                            await favoritesNotifier.setFavorite(
+                                meal.id, shouldBeFavorite);
+                            if (!context.mounted) {
+                              return;
+                            }
+                            final message = shouldBeFavorite
+                                ? AppLocalizations.of(context).addedToFavorites
+                                : AppLocalizations.of(context)
+                                    .removedFromFavorites;
+                            ScaffoldMessenger.of(context)
+                              ..clearSnackBars()
+                              ..showSnackBar(
+                                SnackBar(
+                                  content: Text(message),
+                                ),
+                              );
+                          } catch (error) {
+                            if (!context.mounted) {
+                              return;
+                            }
+                            final message = error is MealException
+                                ? error.localizedMessage(context)
+                                : AppLocalizations.of(context).errorServerError;
+                            ScaffoldMessenger.of(context)
+                              ..clearSnackBars()
+                              ..showSnackBar(
+                                SnackBar(content: Text(message)),
+                              );
+                          }
+                        },
+                  icon: Icon(isFav ? Icons.star : Icons.star_border_outlined)),
+              IconButton(
+                onPressed: (_isDeleting || isPending)
+                    ? null
+                    : () async {
+                        final confirm = await showDialog<bool>(
+                            context: context,
+                            builder: (context) => AlertDialog(
+                                  title: Text(
+                                      AppLocalizations.of(context).deleteMeal),
+                                  content: Text(AppLocalizations.of(context)
+                                      .confirmDeleteMeal),
+                                  actions: [
+                                    TextButton(
+                                        onPressed: () =>
+                                            Navigator.of(context).pop(false),
+                                        child: Text(AppLocalizations.of(context)
+                                            .cancel)),
+                                    TextButton(
+                                        onPressed: () =>
+                                            Navigator.of(context).pop(true),
+                                        child: Text(AppLocalizations.of(context)
+                                            .deleteMeal)),
+                                  ],
+                                ));
+                        if (confirm == true) {
+                          try {
+                            if (!context.mounted) {
+                              return;
+                            }
+
+                            setState(() {
+                              _isDeleting = true;
+                            });
+                            final mealsNotifier = context.read<MealsNotifier>();
+                            final favoriteNotifier =
+                                context.read<FavoritesNotifier>();
+                            await mealsNotifier.deleteMeal(meal.id);
+                            favoriteNotifier.removeMeal(meal
+                                .id); // removeMeal return void and updates local state
+
+                            if (!context.mounted) {
+                              return;
+                            }
+                            setState(() {
+                              _isDeleting = false;
+                            });
+                            await WidgetsBinding.instance.endOfFrame;
+                            if (!context.mounted) {
+                              return;
+                            } // Widget still exists—continue.
+                            Navigator.of(context).pop(true);
+                          } catch (error) {
+                            if (!context.mounted) {
+                              return;
+                            }
+                            final message = error is MealException
+                                ? error.localizedMessage(context)
+                                : AppLocalizations.of(context).errorServerError;
+                            ScaffoldMessenger.of(context)
+                              ..clearSnackBars()
+                              ..showSnackBar(
+                                SnackBar(content: Text(message)),
+                              );
+                          } finally {
+                            if (context.mounted) {
+                              setState(() {
+                                _isDeleting = false;
+                              }); // Only do this while the widget still exists.
+                            }
+                          }
+                        }
+                      },
+                icon: _isDeleting
+                    ? SizedBox(
+                        width: 20,
+                        height: 20,
+                        child: CircularProgressIndicator(
+                          color: Colors.redAccent,
+                        ),
+                      )
+                    : Icon(
+                        Icons.delete,
+                        color: Colors.redAccent,
+                      ),
+              ),
+            ],
+          ),
+          body: ListView(
+            padding: const EdgeInsets.all(16),
+            children: [
+              Container(
+                padding: const EdgeInsets.all(20),
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(16),
+                  gradient: LinearGradient(
+                    colors: gradientColors,
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                  ),
+                ),
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(16),
+                  child: AspectRatio(
+                    aspectRatio: 16 / 9,
+                    child: CachedNetworkImage(
+                      imageUrl: meal.imageUrl,
+                      fit: BoxFit.cover,
+                      placeholder: (context, url) =>
+                          Container(color: Colors.grey[300]),
+                      errorWidget: (context, url, error) =>
+                          const Icon(Icons.error, size: 50),
+                    ),
+                  ),
                 ),
               ),
-              child: ClipRRect(
-                borderRadius: BorderRadius.circular(16),
-                child: AspectRatio(
-                  aspectRatio: 16 / 9,
-                  child: CachedNetworkImage(
-                    imageUrl: widget.meal.imageUrl,
-                    fit: BoxFit.cover,
-                    placeholder: (context, url) =>
-                        Container(color: Colors.grey[300]),
-                    errorWidget: (context, url, error) =>
-                        const Icon(Icons.error, size: 50),
-                  ),
-                ),
+              const SizedBox(height: 14),
+              Text(
+                AppLocalizations.of(context).ingredientsTitle,
+                style: Theme.of(context)
+                    .textTheme
+                    .titleLarge!
+                    .copyWith(color: Theme.of(context).colorScheme.primary),
               ),
-            ),
-            const SizedBox(height: 14),
-            Text(
-              "Ingredients:",
-              style: Theme.of(context)
-                  .textTheme
-                  .titleLarge!
-                  .copyWith(color: Theme.of(context).colorScheme.primary),
-            ),
-            const SizedBox(height: 14),
-            // Ingredients checkboxes
-            ..._map.entries.map((entry) => CheckboxListTile(
-                  value: entry.value,
-                  onChanged: (bool? value) {
-                    setState(() {
-                      _map[entry.key] = value!;
-                    });
-                  },
-                  title: Text(
-                    entry.key,
-                    style: Theme.of(context).textTheme.titleLarge!.copyWith(
-                        color: Theme.of(context).colorScheme.onSurface),
-                  ),
-                )),
-            const SizedBox(height: 14),
-            Text(
-              "Steps:",
-              style: Theme.of(context)
-                  .textTheme
-                  .titleLarge!
-                  .copyWith(color: Theme.of(context).colorScheme.primary),
-            ),
-            const SizedBox(height: 8),
-            ...widget.meal.steps.map((step) => Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 8.0),
-                  child: Text(
-                    step,
-                    style: Theme.of(context).textTheme.bodyMedium!.copyWith(
-                        fontSize: 20,
-                        color: Theme.of(context).colorScheme.onSurface),
-                  ),
-                )),
-          ],
-        ));
+              const SizedBox(height: 14),
+              // Ingredients checkboxes
+              ...meal.ingredients.map((ingredient) => CheckboxListTile(
+                    value: _map[ingredient] ?? false,
+                    onChanged: (bool? value) {
+                      setState(() {
+                        _map[ingredient] = value ?? false;
+                      });
+                    },
+                    title: Text(
+                      ingredient,
+                      style: Theme.of(context).textTheme.titleLarge!.copyWith(
+                          color: Theme.of(context).colorScheme.onSurface),
+                    ),
+                  )),
+              const SizedBox(height: 14),
+              Text(
+                AppLocalizations.of(context).stepsTitle,
+                style: Theme.of(context)
+                    .textTheme
+                    .titleLarge!
+                    .copyWith(color: Theme.of(context).colorScheme.primary),
+              ),
+              const SizedBox(height: 8),
+              ...meal.steps.map((step) => Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 8.0),
+                    child: Text(
+                      step,
+                      style: Theme.of(context).textTheme.bodyMedium!.copyWith(
+                          fontSize: 20,
+                          color: Theme.of(context).colorScheme.onSurface),
+                    ),
+                  )),
+            ],
+          )),
+    );
   }
 }

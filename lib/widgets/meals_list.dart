@@ -1,32 +1,65 @@
 import 'package:cookbook/screens/meal_detail.dart';
 import 'package:cookbook/widgets/meal_item_trait.dart';
-import 'package:flutter/material.dart';
-
+import 'package:material_ui/material_ui.dart';
+import 'package:cookbook/generated/l10n/app_localizations.dart';
 import 'package:cookbook/models/meal.dart';
-//import 'package:transparent_image/transparent_image.dart'; cached is asynchronus and doesn't freezes ui
 import 'package:cached_network_image/cached_network_image.dart';
+import 'package:cookbook/theme/meal_colors.dart';
 
 class MealsList extends StatelessWidget {
-  const MealsList(
-      {super.key, required this.meals, required this.categoryColors});
+  const MealsList({super.key, required this.meals});
 
   final List<Meal> meals;
-  final List<Color> categoryColors;
 
-  void _mealDetail(BuildContext context, Meal meal) {
-    Navigator.push(
+  Future<void> _mealDetail(BuildContext context, Meal meal) async {
+    final scaffoldMessenger = ScaffoldMessenger.of(context);
+    final message = AppLocalizations.of(context).mealDeleted;
+    // Save these before navigation because deleting the last meal may remove this list.
+
+    final wasDeleted = await Navigator.push<bool>(
       context,
       MaterialPageRoute(
           builder: (context) => MealDetailScreen(
-                meal: meal,
-                categoryColors: categoryColors,
-                length: meal.ingredients.length,
+                mealId: meal.id,
               )),
     );
+    if (scaffoldMessenger.mounted) {
+      if (wasDeleted == true) {
+        scaffoldMessenger.showSnackBar(
+          SnackBar(
+            content: Text(
+              message,
+            ),
+          ),
+        );
+      }
+    }
   }
 
   @override
   Widget build(BuildContext context) {
+    String getComplexityLabel(Complexity complexity) {
+      switch (complexity) {
+        case Complexity.simple:
+          return AppLocalizations.of(context).complexitySimple;
+        case Complexity.challenging:
+          return AppLocalizations.of(context).complexityChallenging;
+        case Complexity.hard:
+          return AppLocalizations.of(context).complexityHard;
+      }
+    }
+
+    String getAffordabilityLabel(Affordability affordability) {
+      switch (affordability) {
+        case Affordability.affordable:
+          return AppLocalizations.of(context).affordabilityAffordable;
+        case Affordability.pricey:
+          return AppLocalizations.of(context).affordabilityPricey;
+        case Affordability.luxurious:
+          return AppLocalizations.of(context).affordabilityLuxurious;
+      }
+    }
+
     return ListView.builder(
       itemCount: meals.length,
       itemBuilder: (context, index) => Card(
@@ -44,7 +77,7 @@ class MealsList extends StatelessWidget {
               decoration: BoxDecoration(
                 borderRadius: BorderRadius.circular(16),
                 gradient: LinearGradient(
-                  colors: categoryColors,
+                  colors: mealGradientColors(meals[index]),
                   begin: Alignment.topLeft,
                   end: Alignment.bottomRight,
                 ),
@@ -78,7 +111,7 @@ class MealsList extends StatelessWidget {
                             colors: [
                               Colors.black87,
                               Colors.black54,
-                              Colors.black.withOpacity(0.0)
+                              Colors.black.withValues(alpha: 0.0)
                             ]),
                         //color: Colors.black54,
                         border: Border.all(style: BorderStyle.none),
@@ -114,25 +147,22 @@ class MealsList extends StatelessWidget {
                             runSpacing: 8,
                             children: [
                               MealItemTrait(
-                                  string: "${meals[index].duration} min",
+                                  string: AppLocalizations.of(context)
+                                      .durationMinutes(meals[index].duration),
                                   iconData: Icons.schedule),
                               const SizedBox(
                                 width: 12,
                               ),
                               MealItemTrait(
-                                  string: meals[index]
-                                      .complexity
-                                      .name
-                                      .toUpperCase(),
+                                  string: getComplexityLabel(
+                                      meals[index].complexity),
                                   iconData: Icons.work),
                               const SizedBox(
                                 width: 12,
                               ),
                               MealItemTrait(
-                                  string: meals[index]
-                                      .affordability
-                                      .name
-                                      .toUpperCase(),
+                                  string: getAffordabilityLabel(
+                                      meals[index].affordability),
                                   iconData: Icons.attach_money)
                             ],
                           ),

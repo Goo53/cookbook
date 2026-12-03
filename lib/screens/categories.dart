@@ -1,6 +1,7 @@
-import 'package:cookbook/data/dummy_data.dart';
 import 'package:cookbook/widgets/category_grid_item.dart';
-import 'package:flutter/material.dart';
+import '../data/available_categories.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:cookbook/generated/l10n/app_localizations.dart';
 
 class CategoriesScreen extends StatelessWidget {
   const CategoriesScreen({super.key});
@@ -9,21 +10,23 @@ class CategoriesScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text(" Categories: "),
+        title: Text(AppLocalizations.of(context).categoriesTitle),
       ),
-      body: GridView(
+      body: GridView.builder(
         padding: const EdgeInsets.all(24),
+        itemCount: availableCategories.length,
         gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
             crossAxisCount: 2,
             childAspectRatio: 3 / 2,
             crossAxisSpacing: 20,
             mainAxisSpacing: 20),
-        children: [
-          for (final category in availableCategories)
-            // availableCategories.map((category)=> CategoryGridItem(category: category)).tolist()
-            CategoryGridItem(category: category)
-        ],
+        itemBuilder: (context, index) {
+          final category = availableCategories[index];
+          return CategoryGridItem(category: category);
+        },
       ), //   Optimise as rendering only visible when you have many GridView.builder(gridDelegate: gridDelegate, itemBuilder: itemBuilder),
     );
   }
 }
+
+// GridView build everything immediately -> .builder only visible

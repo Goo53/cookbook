@@ -1,21 +1,30 @@
 import 'package:cookbook/widgets/meals_list.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:cookbook/models/meal.dart';
+import 'package:cookbook/generated/l10n/app_localizations.dart';
+import 'package:cookbook/state/meals_notifier.dart';
+import 'package:provider/provider.dart';
 
 class MealsScreen extends StatelessWidget {
-  const MealsScreen(
-      {super.key, this.title, required this.meals, required this.colors});
+  const MealsScreen({
+    super.key,
+    this.title,
+    this.meals,
+    this.categoryApiKey,
+  }) : assert(meals != null || categoryApiKey != null,
+            'Either meals or categoryApiKey must be provided');
 
   final String? title; //title optional
-  final List<Meal> meals;
-  final List<Color> colors;
+  final List<Meal>? meals;
+  final String? categoryApiKey; //categoryApiKey optional
 
   @override
   Widget build(BuildContext context) {
     // if title ==null return content if not go execute scaffold
-    if (title == null) {
-      return MealsList(meals: meals, categoryColors: colors);
-    }
+    final displayedMeals = categoryApiKey != null
+        ? context.watch<MealsNotifier>().mealsForCategory(categoryApiKey!)
+        : meals;
+
     return Scaffold(
       appBar: AppBar(
         title: Text(title!),
@@ -25,16 +34,15 @@ class MealsScreen extends StatelessWidget {
         mainAxisAlignment: MainAxisAlignment.spaceAround,
         children: [
           Expanded(
-            child: meals.isEmpty
-                ? const Center(
+            child: displayedMeals == null || displayedMeals.isEmpty
+                ? Center(
                     child: Text(
-                      "No meals in here",
-                      style: TextStyle(color: Colors.white, fontSize: 30),
+                      AppLocalizations.of(context).noMealsText,
+                      style: const TextStyle(color: Colors.white, fontSize: 30),
                     ),
                   )
                 : MealsList(
-                    meals: meals,
-                    categoryColors: colors,
+                    meals: displayedMeals,
                   ),
           ),
         ],

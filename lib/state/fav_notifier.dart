@@ -1,24 +1,85 @@
 import 'package:flutter/foundation.dart';
 import 'package:cookbook/models/meal.dart';
-import 'package:flutter/material.dart';
+import '../services/meal_repository.dart';
 
 class FavoritesNotifier extends ChangeNotifier {
-  final Set<String> _favMealsId = {};
-  bool isFav(String mealId) {
+  FavoritesNotifier(this._repository);
+  final MealRepository _repository;
+
+  Set<String> _favMealsId = {};
+  final Set<String> _pendingIds = {};
+
+  bool _isLoading = false;
+  bool _hasLoaded = false;
+  Object? _loadError;
+
+  Set<String> get favMealsId => Set.unmodifiable(_favMealsId);
+
+  bool get isLoading => _isLoading;
+  bool get hasLoaded => _hasLoaded;
+  Object? get loadError => _loadError;
+
+  bool isFavorite(String mealId) {
     return _favMealsId.contains(mealId);
   }
 
-  void toggleFav(String mealId) {
-    if (_favMealsId.contains(mealId)) {
-      _favMealsId.remove(mealId);
-    } else {
-      _favMealsId.add(mealId);
-    }
-    notifyListeners();
+  bool isPending(String mealId) {
+    return _pendingIds.contains(mealId);
   }
 
-  Set<String> get fav => _favMealsId;
-  List<Meal> getFavMeals(List<Meal> allMeals) {
-    return allMeals.where((meal) => _favMealsId.contains(meal.id)).toList();
+  List<Meal> favoriteMeals(List<Meal> allMeals) {
+    return List.unmodifiable(
+        allMeals.where((meal) => _favMealsId.contains(meal.id)));
+  }
+
+  Future<void> loadFavorites() async {
+    if (_isLoading) {
+      return;
+    }
+    _isLoading = true;
+    _loadError = null;
+    notifyListeners();
+
+    try {
+      final ids = await _repository.fetchFavoriteIds();
+      _favMealsId = Set.unmodifiable(ids);
+      _hasLoaded = true;
+    } catch (e) {
+      _loadError = e;
+    } finally {
+      _isLoading = false;
+      notifyListeners();
+    }
+  }
+
+  Future<void> setFavorite(String mealId, bool shouldBeFavorite) async {
+    if (_pendingIds.contains(mealId)) {
+      return;
+    }
+    _pendingIds.add(mealId);
+    notifyListeners();
+
+    try {
+      await _repository.setFavorite(mealId, isFavorite: shouldBeFavorite);
+      final updatedIds = {..._favMealsId};
+
+      if (shouldBeFavorite) {
+        updatedIds.add(mealId);
+      } else {
+        updatedIds.remove(mealId);
+      }
+      _favMealsId = Set.unmodifiable(updatedIds);
+    } finally {
+      _pendingIds.remove(mealId);
+      notifyListeners();
+    }
+  }
+
+  void removeMeal(String mealId) {
+    if (!_favMealsId.contains(mealId)) {
+      return;
+    }
+    _favMealsId = Set.unmodifiable({..._favMealsId}..remove(mealId));
+    notifyListeners();
   }
 }

@@ -1,7 +1,7 @@
-import 'package:cookbook/data/dummy_data.dart';
 import 'package:cookbook/screens/meals_screen.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:cookbook/models/category.dart';
+import 'package:cookbook/data/available_categories.dart';
 
 class CategoryGridItem extends StatelessWidget {
   const CategoryGridItem({
@@ -12,22 +12,14 @@ class CategoryGridItem extends StatelessWidget {
   final Category category;
 
   void _selectCategory(BuildContext context, Category category) {
-    final results = dummyMeals
-        .where((meal) => meal.categories.contains(category.id))
-        .toList();
-
-    String titlepush = category.title;
-
-    Navigator.push(
+    if (!context.mounted) return;
+    final displayName = getCategoryDisplayName(category.apiKey, context);
+    Navigator.push<void>(
       context,
       MaterialPageRoute(
         builder: (context) => MealsScreen(
-          title: titlepush,
-          meals: results, //dummyMeals,
-          colors: [
-            category.color.withOpacity(0.30),
-            category.color.withOpacity(0.6),
-          ],
+          title: displayName,
+          categoryApiKey: category.apiKey, //dummyMeals,
         ),
       ),
     );
@@ -48,15 +40,15 @@ class CategoryGridItem extends StatelessWidget {
           borderRadius: BorderRadius.circular(16),
           gradient: LinearGradient(
             colors: [
-              category.color.withOpacity(0.30),
-              category.color.withOpacity(0.6),
+              category.color.withValues(alpha: 0.30),
+              category.color.withValues(alpha: 0.6),
             ],
             begin: Alignment.topLeft,
             end: Alignment.bottomRight,
           ),
         ),
         child: Text(
-          category.title,
+          getCategoryDisplayName(category.apiKey, context),
           style: Theme.of(context).textTheme.titleLarge!.copyWith(
                 color: Theme.of(context).colorScheme.onSurface,
               ),

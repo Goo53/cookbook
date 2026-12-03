@@ -1,9 +1,17 @@
 import 'package:cookbook/screens/tabs.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
 import 'package:cookbook/state/fav_notifier.dart';
-//import 'state/fav_notifier.dart'; //adding it here Now context.watch / context.read works everywhere.
+import 'package:cookbook/state/locale_notifier.dart';
+import 'generated/l10n/app_localizations.dart'; //import 'state/fav_notifier.dart'; //adding it here Now context.watch / context.read works everywhere.
+import 'services/meal_repository.dart';
+import 'services/fake_meal_repository.dart';
+import 'services/meal_service.dart';
+import 'state/meals_notifier.dart';
+
+const useFakeRepository =
+    bool.fromEnvironment('useFakeRepository', defaultValue: true);
 
 final theme = ThemeData(
   useMaterial3: true,
@@ -15,8 +23,25 @@ final theme = ThemeData(
 );
 
 void main() {
-  runApp(ChangeNotifierProvider(
-    create: (_) => FavoritesNotifier(),
+  runApp(MultiProvider(
+    providers: [
+      Provider<MealRepository>(
+        create: (_) => useFakeRepository
+            ? FakeMealRepository()
+            : MealService(), //dev flag to switch between fake and real repository
+        dispose: (_, repository) {
+          if (repository is MealService) {
+            repository.close();
+          }
+        },
+      ),
+      ChangeNotifierProvider(
+          create: (context) => MealsNotifier(context.read<MealRepository>())),
+      ChangeNotifierProvider(
+          create: (context) =>
+              FavoritesNotifier(context.read<MealRepository>())),
+      ChangeNotifierProvider(create: (_) => LocaleNotifier()),
+    ],
     child: const App(),
   ));
 }
@@ -26,7 +51,17 @@ class App extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return MaterialApp(theme: theme, home: const TabsScreen() //Todo,
-        );
+    final locale = context.watch<LocaleNotifier>().locale;
+
+    return MaterialApp(
+      locale: locale,
+      theme: theme,
+      home: const TabsScreen(),
+      localizationsDelegates: [
+        AppLocalizations.delegate,
+        ...GlobalMaterialLocalizations.delegates,
+      ],
+      supportedLocales: const [Locale('en'), Locale('pl')],
+    );
   }
 }
